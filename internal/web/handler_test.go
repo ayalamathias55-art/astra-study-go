@@ -1,9 +1,11 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -69,5 +71,24 @@ func TestWebRoutes(t *testing.T) {
 	router.ServeHTTP(notFoundRec, notFoundReq)
 	if notFoundRec.Code != http.StatusNotFound {
 		t.Fatalf("GET /exams/9999 esperaba 404, obtuvo %d", notFoundRec.Code)
+	}
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	_ = mw.WriteField("title", "Química con Archivo")
+	_ = mw.WriteField("exam_date", "2026-12-28")
+	fw, err := mw.CreateFormFile("notes_file", "temario.txt")
+	if err != nil {
+		t.Fatalf("CreateFormFile falló: %v", err)
+	}
+	_, _ = fw.Write([]byte("Tabla periódica y enlaces"))
+	_ = mw.Close()
+
+	mpReq := httptest.NewRequest(http.MethodPost, "/exams", &body)
+	mpReq.Header.Set("Content-Type", mw.FormDataContentType())
+	mpRec := httptest.NewRecorder()
+	router.ServeHTTP(mpRec, mpReq)
+	if mpRec.Code != http.StatusSeeOther || !strings.Contains(mpRec.Header().Get("Location"), "/exams/") {
+		t.Fatalf("POST /exams multipart falló: code=%d loc=%s", mpRec.Code, mpRec.Header().Get("Location"))
 	}
 }

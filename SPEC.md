@@ -36,8 +36,8 @@ Aplicación web en **Go** inspirada en **Astra AI**, enfocada en ayudar a estudi
 
 ### RF-01: Crear un Examen / Proyecto de Estudio
 - **Dado** que el usuario está en la pantalla principal,
-- **Cuando** ingresa el nombre del examen (ej. "Física I"), la fecha del examen y pega sus apuntes o temario,
-- **Entonces** el sistema guarda el examen y lo muestra en la lista con `0%` de progreso.
+- **Cuando** ingresa el nombre del examen (ej. "Física I"), la fecha del examen y pega sus apuntes o adjunta un archivo `.pdf`, `.txt` o `.md` (máx. 10 MB),
+- **Entonces** el sistema extrae el texto del archivo (si se adjuntó), guarda el examen y lo muestra en la lista con `0%` de progreso.
 
 ### RF-02: Generar Plan de Estudio con IA
 - **Dado** un examen guardado con temario y fecha futura,

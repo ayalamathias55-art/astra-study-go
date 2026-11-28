@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"astra-study-go/internal/docparse"
 	"astra-study-go/internal/domain"
 	"astra-study-go/internal/service"
 )
@@ -104,11 +105,34 @@ func (h *Handler) handleHome(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleCreateExam(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		if err := r.ParseMultipartForm(12 << 20); err != nil {
+			h.redirectWithError(w, r, "/", "El archivo o formulario supera el tamaño permitido (máx. 10 MB)")
+			return
+		}
+	} else if err := r.ParseForm(); err != nil {
 		h.redirectWithError(w, r, "/", "Formulario inválido")
 		return
 	}
-	id, err := h.svc.CreateExam(r.Context(), r.FormValue("title"), r.FormValue("exam_date"), r.FormValue("notes"))
+
+	notes := strings.TrimSpace(r.FormValue("notes"))
+	if file, header, err := r.FormFile("notes_file"); err == nil {
+		defer func() { _ = file.Close() }()
+		if header != nil && header.Filename != "" {
+			extracted, extractErr := docparse.ExtractText(header.Filename, file)
+			if extractErr != nil {
+				h.redirectWithError(w, r, "/", userFriendlyError(extractErr))
+				return
+			}
+			if notes != "" {
+				notes = notes + "\n\n" + extracted
+			} else {
+				notes = extracted
+			}
+		}
+	}
+
+	id, err := h.svc.CreateExam(r.Context(), r.FormValue("title"), r.FormValue("exam_date"), notes)
 	if err != nil {
 		h.redirectWithError(w, r, "/", userFriendlyError(err))
 		return

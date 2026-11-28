@@ -1,16 +1,19 @@
 {{define "content"}}
 <div class="card">
   <h1>Nuevo Examen o Materia</h1>
-  <p class="muted">Ingresa la fecha del examen y tus apuntes o temario para generar tu plan, cuestionarios y flashcards.</p>
-  <form method="POST" action="/exams">
+  <p class="muted">Ingresa la fecha del examen, pega tus apuntes o adjunta un archivo PDF/TXT/MD para generar tu plan, cuestionarios y flashcards.</p>
+  <form method="POST" action="/exams" enctype="multipart/form-data">
     <label for="title">Nombre de la materia o examen</label>
     <input id="title" name="title" type="text" placeholder="Ej: Física I — Parcial 1" required>
 
     <label for="exam_date">Fecha del examen</label>
     <input id="exam_date" name="exam_date" type="date" required>
 
-    <label for="notes">Apuntes o temario</label>
-    <textarea id="notes" name="notes" rows="5" placeholder="Pega aquí los temas, resúmenes o conceptos clave..." required></textarea>
+    <label for="notes_file">Adjuntar PDF o apunte (opcional)</label>
+    <input id="notes_file" name="notes_file" type="file" accept=".pdf,.txt,.md" style="margin-bottom:14px;">
+
+    <label for="notes">Apuntes o temario en texto (opcional si adjuntas PDF)</label>
+    <textarea id="notes" name="notes" rows="5" placeholder="Pega aquí los temas, resúmenes o conceptos clave..."></textarea>
 
     <button type="submit">Crear Examen</button>
   </form>
