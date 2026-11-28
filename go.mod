@@ -6,6 +6,7 @@ require modernc.org/sqlite v1.63.0
 
 require (
 	github.com/dustin/go-humanize v1.1.0 // indirect
+	github.com/go-pdf/fpdf v0.9.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/ledongthuc/pdf v0.0.0-20261125152515-e8918f005efa // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect

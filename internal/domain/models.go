@@ -26,6 +26,7 @@ type StudySession struct {
 	DayNumber int
 	Topic     string
 	Objective string
+	Content   string
 	Completed bool
 }
 
@@ -74,6 +75,7 @@ type StudySessionInput struct {
 	DayNumber int    `json:"day_number"`
 	Topic     string `json:"topic"`
 	Objective string `json:"objective"`
+	Content   string `json:"content"`
 }
 
 // QuizQuestionInput es el contrato de salida de la IA para una pregunta de quiz.

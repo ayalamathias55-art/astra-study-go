@@ -91,4 +91,18 @@ func TestWebRoutes(t *testing.T) {
 	if mpRec.Code != http.StatusSeeOther || !strings.Contains(mpRec.Header().Get("Location"), "/exams/") {
 		t.Fatalf("POST /exams multipart falló: code=%d loc=%s", mpRec.Code, mpRec.Header().Get("Location"))
 	}
+
+	planReq := httptest.NewRequest(http.MethodPost, "/exams/1/plan", nil)
+	planRec := httptest.NewRecorder()
+	router.ServeHTTP(planRec, planReq)
+	if planRec.Code != http.StatusSeeOther {
+		t.Fatalf("POST /exams/1/plan esperaba 303, obtuvo %d", planRec.Code)
+	}
+
+	pdfReq := httptest.NewRequest(http.MethodGet, "/exams/1/plan.pdf", nil)
+	pdfRec := httptest.NewRecorder()
+	router.ServeHTTP(pdfRec, pdfReq)
+	if pdfRec.Code != http.StatusOK || pdfRec.Header().Get("Content-Type") != "application/pdf" {
+		t.Fatalf("GET /exams/1/plan.pdf falló: code=%d ct=%s", pdfRec.Code, pdfRec.Header().Get("Content-Type"))
+	}
 }

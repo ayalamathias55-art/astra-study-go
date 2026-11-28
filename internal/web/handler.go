@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"astra-study-go/internal/docgen"
 	"astra-study-go/internal/docparse"
 	"astra-study-go/internal/domain"
 	"astra-study-go/internal/service"
@@ -67,6 +68,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("POST /exams", h.handleCreateExam)
 	mux.HandleFunc("GET /exams/{id}", h.handleExamDetail)
 	mux.HandleFunc("POST /exams/{id}/plan", h.handleGeneratePlan)
+	mux.HandleFunc("GET /exams/{id}/plan.pdf", h.handleDownloadPlanPDF)
 	mux.HandleFunc("POST /sessions/{id}/toggle", h.handleToggleSession)
 	mux.HandleFunc("POST /exams/{id}/quiz", h.handleGenerateQuiz)
 	mux.HandleFunc("POST /quizzes/{id}/submit", h.handleSubmitQuiz)
@@ -177,6 +179,36 @@ func (h *Handler) handleGeneratePlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.redirectWithOK(w, r, target, "Plan de estudio generado con Gemini")
+}
+
+func (h *Handler) handleDownloadPlanPDF(w http.ResponseWriter, r *http.Request) {
+	examID, ok := parseID(r.PathValue("id"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	detail, err := h.svc.GetExamDetail(r.Context(), examID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		h.logger.Error("error cargando examen para PDF", "exam_id", examID, "error", err)
+		http.Error(w, "Error interno al generar PDF", http.StatusInternalServerError)
+		return
+	}
+
+	pdfBytes, err := docgen.BuildStudyPlanPDF(detail)
+	if err != nil {
+		h.redirectWithError(w, r, fmt.Sprintf("/exams/%d", examID), userFriendlyError(err))
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="plan-estudio-%d.pdf"`, examID))
+	if _, writeErr := w.Write(pdfBytes); writeErr != nil {
+		h.logger.Error("error enviando PDF", "exam_id", examID, "error", writeErr)
+	}
 }
 
 func (h *Handler) handleToggleSession(w http.ResponseWriter, r *http.Request) {

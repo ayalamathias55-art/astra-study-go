@@ -76,17 +76,22 @@ type generateResponse struct {
 
 // GenerateStudyPlan genera un plan de estudio estructurado en sesiones diarias.
 func (c *Client) GenerateStudyPlan(ctx context.Context, title, examDate, notes string) ([]domain.StudySessionInput, error) {
-	prompt := fmt.Sprintf(`Eres un tutor experto en planificación de estudio.
-Genera un plan de estudio en español para el examen "%s" cuya fecha es %s.
+	prompt := fmt.Sprintf(`Eres un tutor experto en planificación y enseñanza.
+Genera un plan de estudio completo en español para el examen "%s" cuya fecha es %s.
 Basate en estos apuntes/temario:
 ---
 %s
 ---
 Devuelve EXCLUSIVAMENTE un array JSON válido de sesiones ordenadas por día, con este formato exacto:
 [
-  {"day_number": 1, "topic": "Nombre del tema", "objective": "Objetivo concreto de estudio y práctica"}
+  {
+    "day_number": 1,
+    "topic": "Nombre del tema",
+    "objective": "Objetivo concreto de la jornada",
+    "content": "Desarrollo detallado de lo que el estudiante debe estudiar ese día: explicación clara de los conceptos clave, definiciones, ideas principales, ejemplos y 2 preguntas o ejercicios de autoevaluación."
+  }
 ]
-Genera entre 3 y 10 sesiones realistas según la extensión del temario.`, title, examDate, notes)
+Genera entre 3 y 8 sesiones realistas. Asegúrate de que "content" sea sustancioso y útil para estudiar sin necesitar otro resumen.`, title, examDate, notes)
 
 	raw, err := c.callJSON(ctx, prompt)
 	if err != nil {
@@ -103,6 +108,9 @@ Genera entre 3 y 10 sesiones realistas según la extensión del temario.`, title
 	for i, s := range sessions {
 		if s.DayNumber <= 0 || strings.TrimSpace(s.Topic) == "" || strings.TrimSpace(s.Objective) == "" {
 			return nil, fmt.Errorf("%w: sesión %d incompleta", domain.ErrAIUnavailable, i+1)
+		}
+		if strings.TrimSpace(s.Content) == "" {
+			sessions[i].Content = s.Objective
 		}
 	}
 	return sessions, nil

@@ -42,7 +42,12 @@ Aplicación web en **Go** inspirada en **Astra AI**, enfocada en ayudar a estudi
 ### RF-02: Generar Plan de Estudio con IA
 - **Dado** un examen guardado con temario y fecha futura,
 - **Cuando** el usuario pulsa "Generar Plan de Estudio",
-- **Entonces** el backend consulta a Gemini API, valida el formato estructurado del plan, lo guarda en base de datos y muestra las sesiones de estudio ordenadas por día/tema.
+- **Entonces** el backend consulta a Gemini API, valida el formato estructurado del plan (día, tema, objetivo y contenido desarrollado de estudio), lo guarda en base de datos y muestra las sesiones ordenadas por día.
+
+### RF-06: Descargar Plan de Estudio en PDF
+- **Dado** un examen que ya tiene un plan de estudio generado,
+- **Cuando** el usuario pulsa "Descargar Plan en PDF",
+- **Entonces** el sistema genera un único documento PDF dividido por días con el tema, objetivo y desarrollo completo de lo que debe estudiar en cada jornada.
 
 ### RF-03: Seguir el Progreso del Plan
 - **Dado** un plan de estudio con varias sesiones,

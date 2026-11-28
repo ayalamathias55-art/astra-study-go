@@ -13,18 +13,29 @@
 <div class="card">
   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
     <h2>1. Plan de Estudio</h2>
-    <form method="POST" action="/exams/{{.Detail.Summary.ID}}/plan" data-loading="true">
-      <button type="submit" data-loading-text="Generando plan...">Generar Plan con Gemini</button>
-    </form>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      {{if .Detail.Sessions}}
+        <a class="btn btn-secondary" href="/exams/{{.Detail.Summary.ID}}/plan.pdf">Descargar Plan en PDF</a>
+      {{end}}
+      <form method="POST" action="/exams/{{.Detail.Summary.ID}}/plan" data-loading="true">
+        <button type="submit" data-loading-text="Generando plan...">Generar Plan con Gemini</button>
+      </form>
+    </div>
   </div>
   {{if not .Detail.Sessions}}
     <p class="muted">Aún no hay plan de estudio. Pulsa "Generar Plan con Gemini" para crear tus sesiones.</p>
   {{else}}
     {{range .Detail.Sessions}}
       <div class="session-item {{if .Completed}}session-done{{end}}">
-        <div>
+        <div style="flex:1;">
           <strong>Día {{.DayNumber}}: {{.Topic}}</strong>
           <div class="muted">{{.Objective}}</div>
+          {{if .Content}}
+            <details style="margin-top:8px;">
+              <summary style="cursor:pointer; font-weight:600; color:var(--primary);">Ver guía de estudio del día</summary>
+              <p style="white-space:pre-line; margin-top:6px;">{{.Content}}</p>
+            </details>
+          {{end}}
         </div>
         <form method="POST" action="/sessions/{{.ID}}/toggle">
           <button type="submit" class="btn-sm {{if .Completed}}btn-secondary{{end}}">

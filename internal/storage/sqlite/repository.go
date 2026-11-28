@@ -120,7 +120,7 @@ func (r *Repository) GetExamDetail(ctx context.Context, examID int64) (domain.Ex
 
 func (r *Repository) listSessions(ctx context.Context, examID int64) ([]domain.StudySession, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, exam_id, day_number, topic, objective, completed
+		`SELECT id, exam_id, day_number, topic, objective, content, completed
 		 FROM study_sessions WHERE exam_id = ? ORDER BY day_number ASC, id ASC`,
 		examID,
 	)
@@ -133,7 +133,7 @@ func (r *Repository) listSessions(ctx context.Context, examID int64) ([]domain.S
 	for rows.Next() {
 		var s domain.StudySession
 		var completed int
-		if err := rows.Scan(&s.ID, &s.ExamID, &s.DayNumber, &s.Topic, &s.Objective, &completed); err != nil {
+		if err := rows.Scan(&s.ID, &s.ExamID, &s.DayNumber, &s.Topic, &s.Objective, &s.Content, &completed); err != nil {
 			return nil, fmt.Errorf("error escaneando sesión: %w", err)
 		}
 		s.Completed = completed == 1
@@ -249,7 +249,7 @@ func (r *Repository) ReplaceStudyPlan(ctx context.Context, examID int64, session
 	}
 
 	stmt, err := tx.PrepareContext(ctx,
-		`INSERT INTO study_sessions (exam_id, day_number, topic, objective, completed) VALUES (?, ?, ?, ?, 0)`,
+		`INSERT INTO study_sessions (exam_id, day_number, topic, objective, content, completed) VALUES (?, ?, ?, ?, ?, 0)`,
 	)
 	if err != nil {
 		return fmt.Errorf("error preparando inserción de sesiones: %w", err)
@@ -257,7 +257,7 @@ func (r *Repository) ReplaceStudyPlan(ctx context.Context, examID int64, session
 	defer func() { _ = stmt.Close() }()
 
 	for _, s := range sessions {
-		if _, err := stmt.ExecContext(ctx, examID, s.DayNumber, s.Topic, s.Objective); err != nil {
+		if _, err := stmt.ExecContext(ctx, examID, s.DayNumber, s.Topic, s.Objective, s.Content); err != nil {
 			return fmt.Errorf("error insertando sesión día %d: %w", s.DayNumber, err)
 		}
 	}

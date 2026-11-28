@@ -51,5 +51,41 @@ func applyMigrations(ctx context.Context, db *sql.DB) error {
 	if _, err := db.ExecContext(ctx, string(raw)); err != nil {
 		return fmt.Errorf("error ejecutando migración 001_init.sql: %w", err)
 	}
+	if err := ensureSessionContentColumn(ctx, db); err != nil {
+		return err
+	}
+	return nil
+}
+
+func ensureSessionContentColumn(ctx context.Context, db *sql.DB) error {
+	rows, err := db.QueryContext(ctx, `PRAGMA table_info(study_sessions)`)
+	if err != nil {
+		return fmt.Errorf("error inspeccionando study_sessions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	hasContent := false
+	for rows.Next() {
+		var cid int
+		var name, colType string
+		var notNull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
+			return fmt.Errorf("error leyendo columnas de study_sessions: %w", err)
+		}
+		if name == "content" {
+			hasContent = true
+			break
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("error iterando columnas de study_sessions: %w", err)
+	}
+
+	if !hasContent {
+		if _, err := db.ExecContext(ctx, `ALTER TABLE study_sessions ADD COLUMN content TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("error agregando columna content a study_sessions: %w", err)
+		}
+	}
 	return nil
 }

@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS study_sessions (
     day_number INTEGER NOT NULL,
     topic TEXT NOT NULL,
     objective TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
     completed INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (exam_id) REFERENCES exams(id) ON DELETE CASCADE
