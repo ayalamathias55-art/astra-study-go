@@ -1,0 +1,18 @@
+# Binarios y compilación
+/bin/
+*.exe
+*.out
+coverage.out
+
+# Base de datos local y archivos subidos
+/data/
+*.db
+*.sqlite
+
+# Entorno y secretos
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
