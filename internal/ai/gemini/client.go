@@ -33,7 +33,7 @@ func NewClient(apiKey, model string) *Client {
 		model:   strings.TrimSpace(model),
 		baseURL: defaultBaseURL,
 		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
+			Timeout: 120 * time.Second,
 		},
 	}
 }
@@ -188,6 +188,10 @@ Devuelve EXCLUSIVAMENTE un array JSON válido con este formato exacto:
 func (c *Client) callJSON(ctx context.Context, prompt string) (string, error) {
 	if c.apiKey == "" {
 		return "", fmt.Errorf("%w: falta configurar GEMINI_API_KEY en .env", domain.ErrAIUnavailable)
+	}
+	const maxPromptRunes = 45000
+	if runes := []rune(prompt); len(runes) > maxPromptRunes {
+		prompt = string(runes[:maxPromptRunes]) + "\n[Texto truncado por extensión]"
 	}
 
 	payload := generateRequest{
