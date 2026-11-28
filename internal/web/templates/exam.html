@@ -1,0 +1,110 @@
+{{define "content"}}
+<p><a class="btn btn-secondary btn-sm" href="/">← Volver a Mis Exámenes</a></p>
+
+<div class="card">
+  <h1>{{.Detail.Summary.Title}}</h1>
+  <p class="muted">Fecha del examen: <strong>{{.Detail.Summary.ExamDate}}</strong></p>
+  <div class="progress-bar">
+    <div class="progress-fill" style="width: {{.Detail.Summary.ProgressPercent}}%;"></div>
+  </div>
+  <p class="muted">Progreso del plan: <strong>{{.Detail.Summary.ProgressPercent}}%</strong> ({{.Detail.Summary.CompletedSessions}}/{{.Detail.Summary.TotalSessions}} sesiones)</p>
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <h2>1. Plan de Estudio</h2>
+    <form method="POST" action="/exams/{{.Detail.Summary.ID}}/plan" data-loading="true">
+      <button type="submit" data-loading-text="Generando plan...">Generar Plan con Gemini</button>
+    </form>
+  </div>
+  {{if not .Detail.Sessions}}
+    <p class="muted">Aún no hay plan de estudio. Pulsa "Generar Plan con Gemini" para crear tus sesiones.</p>
+  {{else}}
+    {{range .Detail.Sessions}}
+      <div class="session-item {{if .Completed}}session-done{{end}}">
+        <div>
+          <strong>Día {{.DayNumber}}: {{.Topic}}</strong>
+          <div class="muted">{{.Objective}}</div>
+        </div>
+        <form method="POST" action="/sessions/{{.ID}}/toggle">
+          <button type="submit" class="btn-sm {{if .Completed}}btn-secondary{{end}}">
+            {{if .Completed}}✓ Completada{{else}}Marcar lista{{end}}
+          </button>
+        </form>
+      </div>
+    {{end}}
+  {{end}}
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <h2>2. Cuestionarios (Quizzes)</h2>
+    <form method="POST" action="/exams/{{.Detail.Summary.ID}}/quiz" data-loading="true">
+      <button type="submit" data-loading-text="Generando quiz...">Generar Quiz (5 preguntas)</button>
+    </form>
+  </div>
+  {{if not .Detail.Quizzes}}
+    <p class="muted">Todavía no generaste cuestionarios para este examen.</p>
+  {{else}}
+    {{range .Detail.Quizzes}}
+      <div class="card" style="background:#f8fafc;">
+        <h3>{{.Title}} {{if .Submitted}}— Puntaje: {{.Score}} / {{.TotalQuestions}}{{end}}</h3>
+        <form method="POST" action="/quizzes/{{.ID}}/submit">
+          {{range $qIdx, $q := .Questions}}
+            <div class="quiz-question">
+              <p><strong>{{addOne $qIdx}}. {{$q.Question}}</strong></p>
+              {{range $optIdx, $opt := $q.Options}}
+                <label class="option-label">
+                  <input type="radio" name="q_{{$q.ID}}" value="{{$optIdx}}"
+                    {{if eq $q.SelectedIndex $optIdx}}checked{{end}}>
+                  <span>{{$opt}}</span>
+                  {{if (and (gt $q.SelectedIndex -1) (eq $optIdx $q.CorrectIndex))}}
+                    <span class="correct-tag">(Correcta)</span>
+                  {{end}}
+                </label>
+              {{end}}
+              {{if gt $q.SelectedIndex -1}}
+                {{if eq $q.SelectedIndex $q.CorrectIndex}}
+                  <p class="correct-tag">¡Bien! {{$q.Explanation}}</p>
+                {{else}}
+                  <p class="wrong-tag">Explicación: {{$q.Explanation}}</p>
+                {{end}}
+              {{end}}
+            </div>
+          {{end}}
+          {{if not .Submitted}}
+            <button type="submit" style="margin-top:12px;">Evaluar Respuestas</button>
+          {{end}}
+        </form>
+      </div>
+    {{end}}
+  {{end}}
+</div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <h2>3. Tarjetas de Repaso (Flashcards)</h2>
+    <form method="POST" action="/exams/{{.Detail.Summary.ID}}/flashcards" data-loading="true">
+      <button type="submit" data-loading-text="Generando tarjetas...">Generar Flashcards (8)</button>
+    </form>
+  </div>
+  {{if not .Detail.Flashcards}}
+    <p class="muted">Aún no hay flashcards. Pulsa "Generar Flashcards" para estudiar conceptos clave.</p>
+  {{else}}
+    <div class="grid">
+      {{range .Detail.Flashcards}}
+        <div class="flashcard {{if .Mastered}}flashcard-mastered{{end}}" onclick="this.classList.toggle('flipped')">
+          <div class="muted" style="font-size:0.8rem;">Toca para voltear</div>
+          <p><strong>{{.Front}}</strong></p>
+          <div class="flashcard-back">{{.Back}}</div>
+          <form method="POST" action="/flashcards/{{.ID}}/toggle" onclick="event.stopPropagation();" style="margin-top:10px;">
+            <button type="submit" class="btn-sm {{if .Mastered}}btn-secondary{{end}}">
+              {{if .Mastered}}✓ Aprendida{{else}}Marcar aprendida{{end}}
+            </button>
+          </form>
+        </div>
+      {{end}}
+    </div>
+  {{end}}
+</div>
+{{end}}

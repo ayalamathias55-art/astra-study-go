@@ -16,7 +16,7 @@ vuln:
 	govulncheck ./...
 
 build:
-	CGO_ENABLED=0 go build -o bin/app ./cmd/app
+	CGO_ENABLED=0 go build -o bin/astra-study ./cmd/server
 
 run:
-	go run ./cmd/app
+	go run ./cmd/server

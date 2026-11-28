@@ -1,0 +1,38 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{.PageTitle}} — Astra Study Go</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a class="brand" href="/">Astra Study Go</a>
+      <span class="muted">Tutor de Estudio con Gemini</span>
+    </div>
+  </header>
+  <main class="container">
+    {{if .ErrorMsg}}
+      <div class="alert-error" role="alert">{{.ErrorMsg}}</div>
+    {{end}}
+    {{if .SuccessMsg}}
+      <div class="alert-ok" role="status">{{.SuccessMsg}}</div>
+    {{end}}
+    {{template "content" .}}
+  </main>
+  <script>
+    document.querySelectorAll('form[data-loading]').forEach(function(form) {
+      form.addEventListener('submit', function() {
+        var btn = form.querySelector('button[type="submit"]');
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = btn.getAttribute('data-loading-text') || 'Generando con IA...';
+        }
+      });
+    });
+  </script>
+</body>
+</html>
+{{end}}

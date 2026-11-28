@@ -1,0 +1,39 @@
+{{define "content"}}
+<div class="card">
+  <h1>Nuevo Examen o Materia</h1>
+  <p class="muted">Ingresa la fecha del examen y tus apuntes o temario para generar tu plan, cuestionarios y flashcards.</p>
+  <form method="POST" action="/exams">
+    <label for="title">Nombre de la materia o examen</label>
+    <input id="title" name="title" type="text" placeholder="Ej: Física I — Parcial 1" required>
+
+    <label for="exam_date">Fecha del examen</label>
+    <input id="exam_date" name="exam_date" type="date" required>
+
+    <label for="notes">Apuntes o temario</label>
+    <textarea id="notes" name="notes" rows="5" placeholder="Pega aquí los temas, resúmenes o conceptos clave..." required></textarea>
+
+    <button type="submit">Crear Examen</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Mis Exámenes</h2>
+  {{if not .Exams}}
+    <p class="muted">Todavía no creaste ningún examen. Crea el primero arriba para empezar.</p>
+  {{else}}
+    <div class="grid">
+      {{range .Exams}}
+        <div class="card" style="margin-bottom:0;">
+          <h3>{{.Title}}</h3>
+          <p class="muted">Fecha del examen: <strong>{{.ExamDate}}</strong></p>
+          <div class="progress-bar" aria-label="Progreso">
+            <div class="progress-fill" style="width: {{.ProgressPercent}}%;"></div>
+          </div>
+          <p class="muted">{{.CompletedSessions}} de {{.TotalSessions}} sesiones completadas ({{.ProgressPercent}}%)</p>
+          <a class="btn btn-sm" href="/exams/{{.ID}}">Abrir Estudio</a>
+        </div>
+      {{end}}
+    </div>
+  {{end}}
+</div>
+{{end}}

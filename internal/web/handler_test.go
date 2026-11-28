@@ -1,0 +1,73 @@
+package web
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"astra-study-go/internal/domain"
+	"astra-study-go/internal/service"
+	"astra-study-go/internal/storage/sqlite"
+)
+
+type stubAI struct{}
+
+func (s *stubAI) GenerateStudyPlan(_ context.Context, _, _, _ string) ([]domain.StudySessionInput, error) {
+	return []domain.StudySessionInput{{DayNumber: 1, Topic: "Tema 1", Objective: "Objetivo 1"}}, nil
+}
+func (s *stubAI) GenerateQuiz(_ context.Context, _, _ string, _ int) ([]domain.QuizQuestionInput, error) {
+	return []domain.QuizQuestionInput{{Question: "P1", Options: []string{"A", "B", "C", "D"}, CorrectIndex: 0, Explanation: "Exp"}}, nil
+}
+func (s *stubAI) GenerateFlashcards(_ context.Context, _, _ string, _ int) ([]domain.FlashcardInput, error) {
+	return []domain.FlashcardInput{{Front: "F", Back: "B"}}, nil
+}
+
+func TestWebRoutes(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	db, err := sqlite.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatalf("Open falló: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+
+	svc := service.NewExamService(sqlite.NewRepository(db), &stubAI{})
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	h, err := NewHandler(svc, logger)
+	if err != nil {
+		t.Fatalf("NewHandler falló: %v", err)
+	}
+	router := h.Routes()
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Astra Study Go") {
+		t.Fatalf("GET / falló: code=%d", rec.Code)
+	}
+
+	form := url.Values{}
+	form.Set("title", "Biología")
+	form.Set("exam_date", "2026-12-25")
+	form.Set("notes", "Genética mendeliana")
+	postReq := httptest.NewRequest(http.MethodPost, "/exams", strings.NewReader(form.Encode()))
+	postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	postRec := httptest.NewRecorder()
+	router.ServeHTTP(postRec, postReq)
+	if postRec.Code != http.StatusSeeOther {
+		t.Fatalf("POST /exams esperaba 303, obtuvo %d", postRec.Code)
+	}
+
+	notFoundReq := httptest.NewRequest(http.MethodGet, "/exams/9999", nil)
+	notFoundRec := httptest.NewRecorder()
+	router.ServeHTTP(notFoundRec, notFoundReq)
+	if notFoundRec.Code != http.StatusNotFound {
+		t.Fatalf("GET /exams/9999 esperaba 404, obtuvo %d", notFoundRec.Code)
+	}
+}
