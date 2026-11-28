@@ -26,7 +26,7 @@ type Client struct {
 // NewClient crea un cliente de Gemini con timeout explícito.
 func NewClient(apiKey, model string) *Client {
 	if strings.TrimSpace(model) == "" {
-		model = "gemini-3.8-flash"
+		model = "gemini-3-flash-preview"
 	}
 	return &Client{
 		apiKey:  strings.TrimSpace(apiKey),
@@ -208,7 +208,24 @@ func (c *Client) callJSON(ctx context.Context, prompt string) (string, error) {
 		return "", fmt.Errorf("error serializando petición a Gemini: %w", err)
 	}
 
-	endpoint := fmt.Sprintf("%s/v1beta/models/%s:generateContent", c.baseURL, c.model)
+	modelsToTry := []string{c.model}
+	if c.baseURL == defaultBaseURL && c.model != "gemini-3.1-flash-lite-preview" {
+		modelsToTry = append(modelsToTry, "gemini-3.1-flash-lite-preview")
+	}
+
+	var lastErr error
+	for _, model := range modelsToTry {
+		text, err := c.callModelJSON(ctx, model, bodyBytes)
+		if err == nil {
+			return text, nil
+		}
+		lastErr = err
+	}
+	return "", lastErr
+}
+
+func (c *Client) callModelJSON(ctx context.Context, model string, bodyBytes []byte) (string, error) {
+	endpoint := fmt.Sprintf("%s/v1beta/models/%s:generateContent", c.baseURL, model)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return "", fmt.Errorf("error creando petición HTTP a Gemini: %w", err)
