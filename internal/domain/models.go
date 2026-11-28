@@ -19,7 +19,7 @@ type ExamSummary struct {
 	ProgressPercent   int
 }
 
-// StudySession representa una sesión dentro de un plan de estudio.
+// StudySession representa una sesión (bloque diario) dentro de un plan de estudio.
 type StudySession struct {
 	ID        int64
 	ExamID    int64
@@ -28,12 +28,15 @@ type StudySession struct {
 	Objective string
 	Content   string
 	Completed bool
+	Quiz      *Quiz // Cuestionario propio de este bloque diario (opcional)
 }
 
-// Quiz representa un cuestionario de práctica asociado a un examen.
+// Quiz representa un cuestionario de práctica asociado a un examen o sesión.
 type Quiz struct {
 	ID             int64
 	ExamID         int64
+	SessionID      int64 // 0 si es quiz general o examen final
+	IsFinal        bool
 	Title          string
 	Score          int
 	TotalQuestions int
@@ -64,18 +67,21 @@ type Flashcard struct {
 
 // ExamDetail agrupa toda la información de un examen para la vista de detalle.
 type ExamDetail struct {
-	Summary    ExamSummary
-	Sessions   []StudySession
-	Quizzes    []Quiz
-	Flashcards []Flashcard
+	Summary       ExamSummary
+	Sessions      []StudySession
+	Quizzes       []Quiz
+	FinalQuiz     *Quiz
+	AllBlocksDone bool
+	Flashcards    []Flashcard
 }
 
 // StudySessionInput es el contrato de salida de la IA para una sesión de estudio.
 type StudySessionInput struct {
-	DayNumber int    `json:"day_number"`
-	Topic     string `json:"topic"`
-	Objective string `json:"objective"`
-	Content   string `json:"content"`
+	DayNumber int                 `json:"day_number"`
+	Topic     string              `json:"topic"`
+	Objective string              `json:"objective"`
+	Content   string              `json:"content"`
+	Questions []QuizQuestionInput `json:"questions"`
 }
 
 // QuizQuestionInput es el contrato de salida de la IA para una pregunta de quiz.

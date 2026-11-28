@@ -39,30 +39,32 @@ Aplicación web en **Go** inspirada en **Astra AI**, enfocada en ayudar a estudi
 - **Cuando** ingresa el nombre del examen (ej. "Física I"), la fecha del examen y pega sus apuntes o adjunta un archivo `.pdf`, `.txt` o `.md` (máx. 10 MB),
 - **Entonces** el sistema extrae el texto del archivo (si se adjuntó), guarda el examen y lo muestra en la lista con `0%` de progreso.
 
-### RF-02: Generar Plan de Estudio con IA
+### RF-02: Plan de Estudio por Bloques Diarios con Explicación y Preguntas
 - **Dado** un examen guardado con temario y fecha futura,
 - **Cuando** el usuario pulsa "Generar Plan de Estudio",
-- **Entonces** el backend consulta a Gemini API, valida el formato estructurado del plan (día, tema, objetivo y contenido desarrollado de estudio), lo guarda en base de datos y muestra las sesiones ordenadas por día.
+- **Entonces** el backend genera bloques por día; cada bloque contiene:
+  1. **Material de estudio desarrollado** (explicación clara del tema de ese día).
+  2. **Preguntas de comprobación** específicas de ese bloque.
 
-### RF-06: Descargar Plan de Estudio en PDF
-- **Dado** un examen que ya tiene un plan de estudio generado,
-- **Cuando** el usuario pulsa "Descargar Plan en PDF",
-- **Entonces** el sistema genera un único documento PDF dividido por días con el tema, objetivo y desarrollo completo de lo que debe estudiar en cada jornada.
+### RF-03: Evaluar Bloque Diario y Explicar Errores
+- **Dado** un bloque diario con sus preguntas,
+- **Cuando** el usuario envía sus respuestas,
+- **Entonces** el sistema muestra el puntaje, marca cuáles preguntas estuvieron **bien** y cuáles **mal**, explica **por qué estaba mal** en cada fallo, y marca ese bloque/día como completado.
 
-### RF-03: Seguir el Progreso del Plan
-- **Dado** un plan de estudio con varias sesiones,
-- **Cuando** el usuario marca o desmarca una sesión como completada,
-- **Entonces** el progreso del examen se recalcula y se persiste inmediatamente.
-
-### RF-04: Generar y Responder Cuestionario (*Quiz*)
-- **Dado** un examen o tema específico,
-- **Cuando** el usuario solicita un quiz (ej. 5 preguntas),
-- **Entonces** el sistema genera preguntas de opción múltiple con 4 opciones, permite responderlas, calcula el puntaje final y muestra la explicación de cada pregunta.
+### RF-04: Examen Final Integrador al Terminar Todos los Bloques
+- **Dado** que el usuario completó todos los bloques diarios del plan,
+- **Cuando** llega al final del último bloque,
+- **Entonces** se desbloquea el **Examen Final de Todo** (integrador de todos los temas), con evaluación y explicación de errores.
 
 ### RF-05: Generar y Repasar *Flashcards*
 - **Dado** un examen o tema específico,
 - **Cuando** el usuario solicita flashcards,
 - **Entonces** el sistema genera tarjetas interactivas (frente/dorso) y permite marcar cada tarjeta como "Aprendida" o "Repasar luego".
+
+### RF-06: Descargar Plan de Estudio en PDF (Extra)
+- **Dado** un examen con plan generado,
+- **Cuando** el usuario pulsa "Descargar Plan en PDF",
+- **Entonces** se descarga un PDF dividido por días con la guía de estudio.
 
 ---
 

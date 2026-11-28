@@ -9,7 +9,7 @@ type ExamRepository interface {
 	GetExamDetail(ctx context.Context, examID int64) (ExamDetail, error)
 	ReplaceStudyPlan(ctx context.Context, examID int64, sessions []StudySessionInput) error
 	ToggleSession(ctx context.Context, sessionID int64) (examID int64, err error)
-	SaveQuiz(ctx context.Context, examID int64, title string, questions []QuizQuestionInput) (int64, error)
+	SaveQuiz(ctx context.Context, examID, sessionID int64, isFinal bool, title string, questions []QuizQuestionInput) (int64, error)
 	SubmitQuiz(ctx context.Context, quizID int64, answers map[int64]int) (examID int64, err error)
 	SaveFlashcards(ctx context.Context, examID int64, cards []FlashcardInput) error
 	ToggleFlashcard(ctx context.Context, cardID int64) (examID int64, err error)

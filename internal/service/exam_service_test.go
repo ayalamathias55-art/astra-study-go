@@ -58,7 +58,7 @@ func (m *mockRepo) ReplaceStudyPlan(_ context.Context, _ int64, _ []domain.Study
 
 func (m *mockRepo) ToggleSession(_ context.Context, _ int64) (int64, error) { return 1, nil }
 
-func (m *mockRepo) SaveQuiz(_ context.Context, _ int64, _ string, _ []domain.QuizQuestionInput) (int64, error) {
+func (m *mockRepo) SaveQuiz(_ context.Context, _, _ int64, _ bool, _ string, _ []domain.QuizQuestionInput) (int64, error) {
 	m.quizSavedID = 10
 	return 10, nil
 }

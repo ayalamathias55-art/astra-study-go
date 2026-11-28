@@ -101,13 +101,35 @@ func (r *Repository) GetExamDetail(ctx context.Context, examID int64) (domain.Ex
 	}
 	if detail.Summary.TotalSessions > 0 {
 		detail.Summary.ProgressPercent = (detail.Summary.CompletedSessions * 100) / detail.Summary.TotalSessions
+		detail.AllBlocksDone = detail.Summary.CompletedSessions == detail.Summary.TotalSessions
 	}
 
-	quizzes, err := r.listQuizzes(ctx, examID)
+	allQuizzes, err := r.listQuizzes(ctx, examID)
 	if err != nil {
 		return domain.ExamDetail{}, err
 	}
-	detail.Quizzes = quizzes
+
+	sessionIdxByID := make(map[int64]int, len(detail.Sessions))
+	for i, s := range detail.Sessions {
+		sessionIdxByID[s.ID] = i
+	}
+
+	for i := range allQuizzes {
+		q := allQuizzes[i]
+		if q.SessionID > 0 {
+			if idx, ok := sessionIdxByID[q.SessionID]; ok {
+				qCopy := q
+				detail.Sessions[idx].Quiz = &qCopy
+			}
+			continue
+		}
+		if q.IsFinal && detail.FinalQuiz == nil {
+			qCopy := q
+			detail.FinalQuiz = &qCopy
+			continue
+		}
+		detail.Quizzes = append(detail.Quizzes, q)
+	}
 
 	cards, err := r.listFlashcards(ctx, examID)
 	if err != nil {
@@ -147,7 +169,7 @@ func (r *Repository) listSessions(ctx context.Context, examID int64) ([]domain.S
 
 func (r *Repository) listQuizzes(ctx context.Context, examID int64) ([]domain.Quiz, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, exam_id, title, score, total_questions, submitted, created_at
+		`SELECT id, exam_id, session_id, is_final, title, score, total_questions, submitted, created_at
 		 FROM quizzes WHERE exam_id = ? ORDER BY id DESC`,
 		examID,
 	)
@@ -159,10 +181,11 @@ func (r *Repository) listQuizzes(ctx context.Context, examID int64) ([]domain.Qu
 	var quizzes []domain.Quiz
 	for rows.Next() {
 		var q domain.Quiz
-		var submitted int
-		if err := rows.Scan(&q.ID, &q.ExamID, &q.Title, &q.Score, &q.TotalQuestions, &submitted, &q.CreatedAt); err != nil {
+		var isFinal, submitted int
+		if err := rows.Scan(&q.ID, &q.ExamID, &q.SessionID, &isFinal, &q.Title, &q.Score, &q.TotalQuestions, &submitted, &q.CreatedAt); err != nil {
 			return nil, fmt.Errorf("error escaneando quiz: %w", err)
 		}
+		q.IsFinal = isFinal == 1
 		q.Submitted = submitted == 1
 		quizzes = append(quizzes, q)
 	}
@@ -236,7 +259,7 @@ func (r *Repository) listFlashcards(ctx context.Context, examID int64) ([]domain
 	return cards, nil
 }
 
-// ReplaceStudyPlan reemplaza las sesiones de estudio de un examen dentro de una transacción.
+// ReplaceStudyPlan reemplaza las sesiones de estudio (y sus quizzes de bloque) en una transacción.
 func (r *Repository) ReplaceStudyPlan(ctx context.Context, examID int64, sessions []domain.StudySessionInput) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -244,6 +267,9 @@ func (r *Repository) ReplaceStudyPlan(ctx context.Context, examID int64, session
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if _, err := tx.ExecContext(ctx, `DELETE FROM quizzes WHERE exam_id = ? AND session_id > 0`, examID); err != nil {
+		return fmt.Errorf("error limpiando quizzes de bloques anteriores: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM study_sessions WHERE exam_id = ?`, examID); err != nil {
 		return fmt.Errorf("error limpiando plan anterior: %w", err)
 	}
@@ -257,8 +283,19 @@ func (r *Repository) ReplaceStudyPlan(ctx context.Context, examID int64, session
 	defer func() { _ = stmt.Close() }()
 
 	for _, s := range sessions {
-		if _, err := stmt.ExecContext(ctx, examID, s.DayNumber, s.Topic, s.Objective, s.Content); err != nil {
+		res, err := stmt.ExecContext(ctx, examID, s.DayNumber, s.Topic, s.Objective, s.Content)
+		if err != nil {
 			return fmt.Errorf("error insertando sesión día %d: %w", s.DayNumber, err)
+		}
+		if len(s.Questions) > 0 {
+			sessionID, err := res.LastInsertId()
+			if err != nil {
+				return fmt.Errorf("error obteniendo ID de sesión día %d: %w", s.DayNumber, err)
+			}
+			quizTitle := fmt.Sprintf("Comprobación Día %d — %s", s.DayNumber, s.Topic)
+			if _, err := insertQuizTx(ctx, tx, examID, sessionID, false, quizTitle, s.Questions); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -289,16 +326,32 @@ func (r *Repository) ToggleSession(ctx context.Context, sessionID int64) (int64,
 }
 
 // SaveQuiz guarda un nuevo quiz y sus preguntas en una transacción.
-func (r *Repository) SaveQuiz(ctx context.Context, examID int64, title string, questions []domain.QuizQuestionInput) (int64, error) {
+func (r *Repository) SaveQuiz(ctx context.Context, examID, sessionID int64, isFinal bool, title string, questions []domain.QuizQuestionInput) (int64, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, fmt.Errorf("error iniciando transacción de quiz: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	quizID, err := insertQuizTx(ctx, tx, examID, sessionID, isFinal, title, questions)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("error confirmando quiz: %w", err)
+	}
+	return quizID, nil
+}
+
+func insertQuizTx(ctx context.Context, tx *sql.Tx, examID, sessionID int64, isFinal bool, title string, questions []domain.QuizQuestionInput) (int64, error) {
+	finalInt := 0
+	if isFinal {
+		finalInt = 1
+	}
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO quizzes (exam_id, title, total_questions) VALUES (?, ?, ?)`,
-		examID, title, len(questions),
+		`INSERT INTO quizzes (exam_id, session_id, is_final, title, total_questions) VALUES (?, ?, ?, ?, ?)`,
+		examID, sessionID, finalInt, title, len(questions),
 	)
 	if err != nil {
 		return 0, fmt.Errorf("error insertando quiz: %w", err)
@@ -326,10 +379,6 @@ func (r *Repository) SaveQuiz(ctx context.Context, examID int64, title string, q
 			return 0, fmt.Errorf("error insertando pregunta: %w", err)
 		}
 	}
-
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("error confirmando quiz: %w", err)
-	}
 	return quizID, nil
 }
 
@@ -341,8 +390,8 @@ func (r *Repository) SubmitQuiz(ctx context.Context, quizID int64, answers map[i
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var examID int64
-	err = tx.QueryRowContext(ctx, `SELECT exam_id FROM quizzes WHERE id = ?`, quizID).Scan(&examID)
+	var examID, sessionID int64
+	err = tx.QueryRowContext(ctx, `SELECT exam_id, session_id FROM quizzes WHERE id = ?`, quizID).Scan(&examID, &sessionID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return 0, domain.ErrNotFound
@@ -395,6 +444,15 @@ func (r *Repository) SubmitQuiz(ctx context.Context, quizID int64, answers map[i
 		score, quizID,
 	); err != nil {
 		return 0, fmt.Errorf("error actualizando puntaje de quiz %d: %w", quizID, err)
+	}
+
+	if sessionID > 0 {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE study_sessions SET completed = 1 WHERE id = ?`,
+			sessionID,
+		); err != nil {
+			return 0, fmt.Errorf("error marcando sesión %d como completada: %w", sessionID, err)
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

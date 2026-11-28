@@ -121,9 +121,32 @@ func (s *ExamService) GenerateQuiz(ctx context.Context, examID int64, count int)
 	}
 
 	quizTitle := fmt.Sprintf("Quiz #%d — %s", len(detail.Quizzes)+1, detail.Summary.Title)
-	quizID, err := s.repo.SaveQuiz(ctx, examID, quizTitle, questions)
+	quizID, err := s.repo.SaveQuiz(ctx, examID, 0, false, quizTitle, questions)
 	if err != nil {
 		return 0, fmt.Errorf("error guardando quiz: %w", err)
+	}
+	return quizID, nil
+}
+
+// GenerateFinalExam genera el examen final integrador una vez completados todos los bloques diarios.
+func (s *ExamService) GenerateFinalExam(ctx context.Context, examID int64) (int64, error) {
+	detail, err := s.GetExamDetail(ctx, examID)
+	if err != nil {
+		return 0, err
+	}
+	if !detail.AllBlocksDone {
+		return 0, fmt.Errorf("%w: primero debes completar todos los bloques diarios antes del examen final", domain.ErrInvalidInput)
+	}
+
+	questions, err := s.ai.GenerateQuiz(ctx, detail.Summary.Title+" (Examen Final Integrador)", detail.Summary.Notes, 10)
+	if err != nil {
+		return 0, fmt.Errorf("error generando examen final: %w", err)
+	}
+
+	quizTitle := fmt.Sprintf("Examen Final — %s", detail.Summary.Title)
+	quizID, err := s.repo.SaveQuiz(ctx, examID, 0, true, quizTitle, questions)
+	if err != nil {
+		return 0, fmt.Errorf("error guardando examen final: %w", err)
 	}
 	return quizID, nil
 }

@@ -69,6 +69,7 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /exams/{id}", h.handleExamDetail)
 	mux.HandleFunc("POST /exams/{id}/plan", h.handleGeneratePlan)
 	mux.HandleFunc("GET /exams/{id}/plan.pdf", h.handleDownloadPlanPDF)
+	mux.HandleFunc("POST /exams/{id}/final-exam", h.handleGenerateFinalExam)
 	mux.HandleFunc("POST /sessions/{id}/toggle", h.handleToggleSession)
 	mux.HandleFunc("POST /exams/{id}/quiz", h.handleGenerateQuiz)
 	mux.HandleFunc("POST /quizzes/{id}/submit", h.handleSubmitQuiz)
@@ -209,6 +210,21 @@ func (h *Handler) handleDownloadPlanPDF(w http.ResponseWriter, r *http.Request) 
 	if _, writeErr := w.Write(pdfBytes); writeErr != nil {
 		h.logger.Error("error enviando PDF", "exam_id", examID, "error", writeErr)
 	}
+}
+
+func (h *Handler) handleGenerateFinalExam(w http.ResponseWriter, r *http.Request) {
+	examID, ok := parseID(r.PathValue("id"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	target := fmt.Sprintf("/exams/%d", examID)
+	if _, err := h.svc.GenerateFinalExam(r.Context(), examID); err != nil {
+		h.logger.Warn("fallo generando examen final", "exam_id", examID, "error", err)
+		h.redirectWithError(w, r, target, userFriendlyError(err))
+		return
+	}
+	h.redirectWithOK(w, r, target, "Examen final generado con éxito")
 }
 
 func (h *Handler) handleToggleSession(w http.ResponseWriter, r *http.Request) {

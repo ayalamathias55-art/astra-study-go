@@ -51,40 +51,46 @@ func applyMigrations(ctx context.Context, db *sql.DB) error {
 	if _, err := db.ExecContext(ctx, string(raw)); err != nil {
 		return fmt.Errorf("error ejecutando migración 001_init.sql: %w", err)
 	}
-	if err := ensureSessionContentColumn(ctx, db); err != nil {
+	if err := ensureColumn(ctx, db, "study_sessions", "content", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := ensureColumn(ctx, db, "quizzes", "session_id", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := ensureColumn(ctx, db, "quizzes", "is_final", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
 	return nil
 }
 
-func ensureSessionContentColumn(ctx context.Context, db *sql.DB) error {
-	rows, err := db.QueryContext(ctx, `PRAGMA table_info(study_sessions)`)
+func ensureColumn(ctx context.Context, db *sql.DB, table, column, definition string) error {
+	rows, err := db.QueryContext(ctx, fmt.Sprintf(`PRAGMA table_info(%s)`, table))
 	if err != nil {
-		return fmt.Errorf("error inspeccionando study_sessions: %w", err)
+		return fmt.Errorf("error inspeccionando %s: %w", table, err)
 	}
 	defer func() { _ = rows.Close() }()
 
-	hasContent := false
+	exists := false
 	for rows.Next() {
 		var cid int
 		var name, colType string
 		var notNull, pk int
 		var dflt sql.NullString
 		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
-			return fmt.Errorf("error leyendo columnas de study_sessions: %w", err)
+			return fmt.Errorf("error leyendo columnas de %s: %w", table, err)
 		}
-		if name == "content" {
-			hasContent = true
+		if name == column {
+			exists = true
 			break
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("error iterando columnas de study_sessions: %w", err)
+		return fmt.Errorf("error iterando columnas de %s: %w", table, err)
 	}
 
-	if !hasContent {
-		if _, err := db.ExecContext(ctx, `ALTER TABLE study_sessions ADD COLUMN content TEXT NOT NULL DEFAULT ''`); err != nil {
-			return fmt.Errorf("error agregando columna content a study_sessions: %w", err)
+	if !exists {
+		if _, err := db.ExecContext(ctx, fmt.Sprintf(`ALTER TABLE %s ADD COLUMN %s %s`, table, column, definition)); err != nil {
+			return fmt.Errorf("error agregando columna %s a %s: %w", column, table, err)
 		}
 	}
 	return nil

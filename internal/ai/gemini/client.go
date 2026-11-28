@@ -88,10 +88,18 @@ Devuelve EXCLUSIVAMENTE un array JSON válido de sesiones ordenadas por día, co
     "day_number": 1,
     "topic": "Nombre del tema",
     "objective": "Objetivo concreto de la jornada",
-    "content": "Desarrollo detallado de lo que el estudiante debe estudiar ese día: explicación clara de los conceptos clave, definiciones, ideas principales, ejemplos y 2 preguntas o ejercicios de autoevaluación."
+    "content": "Explicación didáctica y clara de lo que el estudiante debe estudiar ese día: conceptos clave, definiciones, ideas principales y ejemplos.",
+    "questions": [
+      {
+        "question": "Pregunta de comprobación sobre el tema de este día",
+        "options": ["Opción A", "Opción B", "Opción C", "Opción D"],
+        "correct_index": 0,
+        "explanation": "Explicación clara de cuál es la respuesta correcta y por qué las otras opciones son incorrectas."
+      }
+    ]
   }
 ]
-Genera entre 3 y 8 sesiones realistas. Asegúrate de que "content" sea sustancioso y útil para estudiar sin necesitar otro resumen.`, title, examDate, notes)
+Genera entre 3 y 6 días realistas. Cada día debe tener exactamente 3 preguntas en "questions" basadas en su "content".`, title, examDate, notes)
 
 	raw, err := c.callJSON(ctx, prompt)
 	if err != nil {
@@ -112,6 +120,13 @@ Genera entre 3 y 8 sesiones realistas. Asegúrate de que "content" sea sustancio
 		if strings.TrimSpace(s.Content) == "" {
 			sessions[i].Content = s.Objective
 		}
+		var validQs []domain.QuizQuestionInput
+		for _, q := range s.Questions {
+			if strings.TrimSpace(q.Question) != "" && len(q.Options) == 4 && q.CorrectIndex >= 0 && q.CorrectIndex < 4 && strings.TrimSpace(q.Explanation) != "" {
+				validQs = append(validQs, q)
+			}
+		}
+		sessions[i].Questions = validQs
 	}
 	return sessions, nil
 }

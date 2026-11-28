@@ -26,8 +26,16 @@ func TestRepositoryLifecycle(t *testing.T) {
 	}
 
 	if err := repo.ReplaceStudyPlan(ctx, examID, []domain.StudySessionInput{
-		{DayNumber: 1, Topic: "Límites", Objective: "Ejercicios 1-10"},
-		{DayNumber: 2, Topic: "Derivadas", Objective: "Regla de la cadena"},
+		{
+			DayNumber: 1,
+			Topic:     "Límites",
+			Objective: "Ejercicios 1-10",
+			Content:   "Explicación de límites.",
+			Questions: []domain.QuizQuestionInput{
+				{Question: "lim x->0 sin(x)/x?", Options: []string{"0", "1", "inf", "-1"}, CorrectIndex: 1, Explanation: "Límite notable igual a 1."},
+			},
+		},
+		{DayNumber: 2, Topic: "Derivadas", Objective: "Regla de la cadena", Content: "Explicación de derivadas."},
 	}); err != nil {
 		t.Fatalf("ReplaceStudyPlan falló: %v", err)
 	}
@@ -36,22 +44,24 @@ func TestRepositoryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetExamDetail falló: %v", err)
 	}
-	if len(detail.Sessions) != 2 || detail.Summary.ProgressPercent != 0 {
+	if len(detail.Sessions) != 2 || detail.Summary.ProgressPercent != 0 || detail.Sessions[0].Quiz == nil {
 		t.Fatalf("detalle inesperado: %+v", detail)
 	}
 
-	if _, err := repo.ToggleSession(ctx, detail.Sessions[0].ID); err != nil {
-		t.Fatalf("ToggleSession falló: %v", err)
+	// Responder el quiz del día 1 marca automáticamente el bloque como completado
+	blockQuiz := detail.Sessions[0].Quiz
+	if _, err := repo.SubmitQuiz(ctx, blockQuiz.ID, map[int64]int{blockQuiz.Questions[0].ID: 1}); err != nil {
+		t.Fatalf("SubmitQuiz de bloque falló: %v", err)
 	}
 	detail, err = repo.GetExamDetail(ctx, examID)
 	if err != nil {
-		t.Fatalf("GetExamDetail post-toggle falló: %v", err)
+		t.Fatalf("GetExamDetail post-bloque falló: %v", err)
 	}
-	if detail.Summary.ProgressPercent != 50 {
-		t.Fatalf("esperaba 50%% de progreso, obtuvo %d%%", detail.Summary.ProgressPercent)
+	if detail.Summary.ProgressPercent != 50 || !detail.Sessions[0].Completed {
+		t.Fatalf("esperaba 50%% de progreso y sesión 1 completada, obtuvo %d%%", detail.Summary.ProgressPercent)
 	}
 
-	quizID, err := repo.SaveQuiz(ctx, examID, "Quiz 1", []domain.QuizQuestionInput{
+	quizID, err := repo.SaveQuiz(ctx, examID, 0, true, "Examen Final", []domain.QuizQuestionInput{
 		{Question: "d/dx(x^2)?", Options: []string{"x", "2x", "x^2", "2"}, CorrectIndex: 1, Explanation: "Potencia"},
 	})
 	if err != nil {
@@ -59,10 +69,10 @@ func TestRepositoryLifecycle(t *testing.T) {
 	}
 
 	detail, err = repo.GetExamDetail(ctx, examID)
-	if err != nil {
-		t.Fatalf("GetExamDetail post-quiz falló: %v", err)
+	if err != nil || detail.FinalQuiz == nil {
+		t.Fatalf("GetExamDetail post-final falló: err=%v final=%v", err, detail.FinalQuiz)
 	}
-	qID := detail.Quizzes[0].Questions[0].ID
+	qID := detail.FinalQuiz.Questions[0].ID
 
 	if _, err := repo.SubmitQuiz(ctx, quizID, map[int64]int{qID: 1}); err != nil {
 		t.Fatalf("SubmitQuiz falló: %v", err)
@@ -71,8 +81,8 @@ func TestRepositoryLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetExamDetail post-submit falló: %v", err)
 	}
-	if !detail.Quizzes[0].Submitted || detail.Quizzes[0].Score != 1 {
-		t.Fatalf("quiz no evaluado correctamente: %+v", detail.Quizzes[0])
+	if !detail.FinalQuiz.Submitted || detail.FinalQuiz.Score != 1 {
+		t.Fatalf("examen final no evaluado correctamente: %+v", detail.FinalQuiz)
 	}
 
 	if err := repo.SaveFlashcards(ctx, examID, []domain.FlashcardInput{{Front: "Derivada de sin(x)", Back: "cos(x)"}}); err != nil {
