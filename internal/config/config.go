@@ -29,7 +29,7 @@ func Load() (Config, error) {
 		LogLevel:     getEnvOrDefault("LOG_LEVEL", "info"),
 		DBPath:       getEnvOrDefault("DB_PATH", "./data/astra.db"),
 		GeminiAPIKey: strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
-		GeminiModel:  getEnvOrDefault("GEMINI_MODEL", "gemini-2.5-flash"),
+		GeminiModel:  getEnvOrDefault("GEMINI_MODEL", "gemini-3.8-flash"),
 	}
 
 	if cfg.Port == "" {

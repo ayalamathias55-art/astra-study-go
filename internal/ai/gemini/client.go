@@ -26,7 +26,7 @@ type Client struct {
 // NewClient crea un cliente de Gemini con timeout explícito.
 func NewClient(apiKey, model string) *Client {
 	if strings.TrimSpace(model) == "" {
-		model = "gemini-2.5-flash"
+		model = "gemini-3.8-flash"
 	}
 	return &Client{
 		apiKey:  strings.TrimSpace(apiKey),
